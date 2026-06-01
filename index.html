@@ -1,0 +1,299 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <title>大學慶典序曲 - 橫向教學版</title>
+    <style>
+        body { margin: 0; background-color: #FDFDFD; overflow: hidden; font-family: "Microsoft JhengHei"; }
+        canvas { display: block; }
+        .ui-container {
+            position: absolute;
+            top: 20px;
+            right: 40px;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+        .section-label { font-weight: bold; color: #333; margin-right: 5px; }
+        .part-btn {
+            padding: 8px 16px;
+            border: none;
+            border-radius: 5px;
+            color: white;
+            font-weight: bold;
+            cursor: pointer;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.2);
+            transition: 0.2s;
+        }
+        .section-btn {
+            padding: 6px 12px;
+            background-color: #555;
+            color: white;
+            border: none;
+            border-radius: 4px;
+            cursor: pointer;
+            font-weight: bold;
+            transition: 0.2s;
+        }
+        .section-btn:hover { background-color: #333; transform: scale(1.1); }
+        .part-btn:hover { transform: translateY(-2px); filter: brightness(1.1); }
+        .part-btn.active { outline: 3px solid #000; outline-offset: 2px; }
+        #playPauseBtn { background-color: #2D6A4F; min-width: 100px; } 
+    </style>
+</head>
+<body>
+
+<div class="ui-container">
+    <span class="section-label">段落：</span>
+    <button class="section-btn" onclick="jumpTo(1.06)">A</button>
+    <button class="section-btn" onclick="jumpTo(8.004)">B</button>
+    <button class="section-btn" onclick="jumpTo(14.834)">C</button>
+    <button class="section-btn" onclick="jumpTo(21.757)">D</button>
+    <button class="section-btn" onclick="jumpTo(28.679)">E</button>
+    <button class="section-btn" onclick="jumpTo(35.53)">F</button>
+    <div style="width: 20px;"></div>
+    <button id="playPauseBtn" class="part-btn" style="background-color: #2D6A4F;" onclick="togglePlay()">開始/暫停</button>
+    <button class="part-btn active" style="background-color: #888;" onclick="setPart(0, this)">全選合奏</button>
+    <button class="part-btn" style="background-color: #CC9900;" onclick="setPart(1, this)">第一部</button>
+    <button class="part-btn" style="background-color: #E63946;" onclick="setPart(2, this)">第二部</button>
+    <button class="part-btn" style="background-color: #1D3557;" onclick="setPart(3, this)">第三部</button>
+</div>
+
+<canvas id="gameCanvas"></canvas>
+
+<script src="scoreData.js"></script>
+
+<script>
+const canvas = document.getElementById('gameCanvas');
+const ctx = canvas.getContext('2d');
+const bgMusic = new Audio('click.mp3');
+
+let isPlaying = false;
+let currentActivePart = 0; 
+
+const partColors = {
+    1: "#CC9900", // 黃
+    2: "#E63946", // 紅
+    3: "#1D3557"  // 藍
+};
+
+const settings = {
+    title: "大學慶典序曲-三聲部(課本270頁)",
+    lanes: 11,
+    // 這裡只存數字，點點由程式畫在上方
+    laneLabels: ['4','5','6','7','1','2','3','4','5','6','1'],
+    // 標註哪些音軌需要畫高音點 (索引 4 以上代表 1·, 2· 等)
+    // 索引 10 代表 1·· (兩個點)
+    leadTime: 9,
+    targetX: 100
+};
+
+function jumpTo(seconds) {
+    bgMusic.currentTime = Math.max(0, seconds);
+    bgMusic.pause();
+    isPlaying = false;
+    const btn = document.getElementById('playPauseBtn');
+    btn.innerText = "繼續播放";
+    btn.style.backgroundColor = "#2D6A4F";
+    draw(); 
+}
+
+function togglePlay() {
+    const btn = document.getElementById('playPauseBtn');
+    if (bgMusic.paused) {
+        bgMusic.play();
+        isPlaying = true;
+        btn.innerText = "暫停播放";
+        btn.style.backgroundColor = "#E63946";
+        requestAnimationFrame(gameLoop);
+    } else {
+        bgMusic.pause();
+        btn.innerText = "繼續播放";
+        btn.style.backgroundColor = "#2D6A4F";
+    }
+}
+
+function setPart(partId, btn) {
+    currentActivePart = partId;
+    document.querySelectorAll('.part-btn').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+}
+
+function resize() {
+    canvas.width = window.innerWidth;
+    canvas.height = window.innerHeight;
+}
+window.addEventListener('resize', resize);
+resize();
+
+canvas.addEventListener('mousedown', (e) => {
+    if (e.target.tagName === 'BUTTON') return;
+    togglePlay();
+});
+
+function gameLoop() {
+    if (!isPlaying) return;
+    draw();
+    requestAnimationFrame(gameLoop);
+}
+
+// 輔助函數：畫數字與上方的點點
+function drawNoteText(ctx, x, y, laneIndex, color = "white") {
+    const label = settings.laneLabels[laneIndex];
+    ctx.fillStyle = color;
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.font = "bold 22px Arial";
+    ctx.fillText(label, x, y + 2); // 數字微調置中
+
+    // 畫點點邏輯
+    ctx.fillStyle = color;
+    if (laneIndex >= 4 && laneIndex <= 9) { // 1· 到 6·
+        ctx.beginPath();
+        ctx.arc(x, y - 14, 2.5, 0, Math.PI * 2);
+        ctx.fill();
+    } else if (laneIndex === 10) { // 1·· 兩個點
+        ctx.beginPath();
+        ctx.arc(x - 4, y - 14, 2.5, 0, Math.PI * 2);
+        ctx.arc(x + 4, y - 14, 2.5, 0, Math.PI * 2);
+        ctx.fill();
+    }
+}
+
+function drawPieNode(ctx, x, y, radius, parts, laneIndex, noteData) {
+    parts.sort((a, b) => a - b);
+    
+    // 繪製圓球底色 (保持原樣)
+    if (parts.length === 1) {
+        ctx.beginPath();
+        ctx.arc(x, y, radius, 0, Math.PI * 2);
+        ctx.fillStyle = partColors[parts[0]];
+        ctx.fill();
+    } else if (parts.length === 2) {
+        ctx.beginPath();
+        ctx.moveTo(x, y);
+        ctx.arc(x, y, radius, Math.PI, 2 * Math.PI);
+        ctx.fillStyle = partColors[parts[0]]; 
+        ctx.fill();
+        ctx.beginPath();
+        ctx.moveTo(x, y);
+        ctx.arc(x, y, radius, 0, Math.PI);
+        ctx.fillStyle = partColors[parts[1]];
+        ctx.fill();
+    } else if (parts.length === 3) {
+        const sliceAngle = (Math.PI * 2) / 3;
+        const startOffset = -Math.PI / 2;
+        parts.forEach((partId, index) => {
+            ctx.beginPath();
+            ctx.moveTo(x, y);
+            ctx.arc(x, y, radius, startOffset + index * sliceAngle, startOffset + (index + 1) * sliceAngle);
+            ctx.fillStyle = partColors[partId];
+            ctx.fill();
+        });
+    }
+    
+    ctx.beginPath();
+    ctx.arc(x, y, radius, 0, Math.PI * 2);
+    ctx.strokeStyle = "rgba(0,0,0,0.3)";
+    ctx.lineWidth = 2;
+    ctx.stroke();
+
+    // 寫上白色數字與高音點
+    drawNoteText(ctx, x, y, laneIndex, "white");
+
+    // 【新增】檢查是否有升降記號
+    if (noteData && noteData.accidental) {
+        ctx.fillStyle = "#D62828"; // 老師，我把它改成深紅色，警告效果更強！
+        ctx.font = "bold 32px 'Microsoft JhengHei'"; // 這裡改大到 32px
+        ctx.textAlign = "right";
+        ctx.textBaseline = "middle";
+        // 稍微加一點距離 (x - radius - 10)，避免字貼到球
+        ctx.fillText(noteData.accidental, x - radius - 10, y);
+    }
+}
+
+function draw() {
+    ctx.fillStyle = "#FDFDFD";
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+    const currTime = bgMusic.currentTime;
+    const startX = settings.targetX;
+    const endX = canvas.width - 50;
+    const paddingY = 80;
+    const laneSpacing = (canvas.height - paddingY * 2) / (settings.lanes - 1);
+    const radius = 25;
+
+    // 1. 繪製軌道與左側目標圈
+    for (let i = 0; i < settings.lanes; i++) {
+        const yPos = canvas.height - paddingY - (i * laneSpacing);
+        ctx.beginPath();
+        ctx.moveTo(startX, yPos);
+        ctx.lineTo(endX, yPos);
+        ctx.strokeStyle = "#EEE";
+        ctx.lineWidth = 2;
+        ctx.stroke();
+
+        ctx.beginPath();
+        ctx.arc(startX, yPos, radius, 0, Math.PI * 2);
+        ctx.fillStyle = "white";
+        ctx.fill();
+        ctx.strokeStyle = "#333";
+        ctx.lineWidth = 3;
+        ctx.stroke();
+
+        // 繪製左側目標圈的數字 (黑色)
+        drawNoteText(ctx, startX, yPos, i, "#333");
+    }
+
+    // 2. 繪製流動音符
+    let filteredNotes = scoreData;
+    if (currentActivePart !== 0) {
+        filteredNotes = scoreData.filter(n => n.part === currentActivePart);
+    }
+
+    const visibleNotes = filteredNotes.filter(n => 
+        currTime < n.time + 1 && currTime > n.time - settings.leadTime
+    );
+
+   let groups = [];
+visibleNotes.forEach(note => {
+    let group = groups.find(g => 
+        Math.abs(g.time - note.time) < 0.05 && g.lane === note.lane
+    );
+    if (group) {
+        if (!group.parts.includes(note.part)) group.parts.push(note.part);
+        // 如果這個音符有升降記號，也存進 group
+        if (note.accidental) group.accidental = note.accidental;
+    } else {
+        groups.push({ 
+            time: note.time, 
+            lane: note.lane, 
+            parts: [note.part],
+            accidental: note.accidental // 繼承升降記號
+        });
+    }
+});
+
+    groups.forEach(g => {
+        const yPos = canvas.height - paddingY - (g.lane * laneSpacing);
+        const progress = 1 - (g.time - currTime) / settings.leadTime;
+        if (progress >= 0 && progress <= 1.5) {
+            const xPos = startX + (canvas.width - startX) * (1 - progress);
+            if (xPos >= startX - 20) {
+                // 這裡傳入 g，因為 g 是從 scoreData 過來的原始物件或帶有屬性的組合
+                // 為了精確判斷，我們在 groups 建立時要把 accidental 存進去
+                drawPieNode(ctx, xPos, yPos, radius, g.parts, g.lane, g);
+            }
+        }
+    });
+
+    ctx.fillStyle = "#333";
+    ctx.font = "bold 30px KaiTi";
+    ctx.textAlign = "left";
+    ctx.fillText(settings.title, 50, 45);
+    
+   }
+draw();
+</script>
+</body>
+</html>
